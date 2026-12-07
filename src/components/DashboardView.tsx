@@ -24,7 +24,7 @@ interface DashboardViewProps {
   project: Project;
   onUpdateProject: (updater: (prev: Project) => Project) => void;
   onSelectYard: (yardId: number) => void;
-  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs') => void;
+  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary') => void;
   onLocateAsset: (assetId: number) => void;
   lastSavedTime?: Date | null;
   onSaveComplete?: () => void;

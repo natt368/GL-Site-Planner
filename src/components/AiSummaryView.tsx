@@ -79,17 +79,46 @@ export const AiSummaryView: React.FC<AiSummaryViewProps> = ({ project, onUpdateP
 
   const messages: AiSummaryMessage[] = project.aiSummary?.messages ?? [];
   const requests: BinMaterialRequest[] = project.aiSummary?.requests ?? [];
+  const [isSending, setIsSending] = useState(false);
 
-  const handleSend = () => {
+  // Tries the server's Claude-backed parser first (any phrasing), and falls
+  // back to the local keyword parser whenever that endpoint is unavailable,
+  // unconfigured (no ANTHROPIC_API_KEY), or errors - so the feature keeps
+  // working the same either way, just with less flexible phrasing locally.
+  const resolveSensorRequest = async (text: string) => {
+    try {
+      const res = await fetch('/api/ai-summary/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.recognized) {
+          return { temperatureCount: data.temperatureCount, moistureCount: data.moistureCount };
+        }
+        if (data.success && !data.recognized) {
+          return null;
+        }
+      }
+    } catch {
+      // network/server unavailable - fall through to local parser
+    }
+    return parseSensorRequest(text);
+  };
+
+  const handleSend = async () => {
     const trimmed = inputText.trim();
-    if (!trimmed) return;
+    if (!trimmed || isSending) return;
+    setIsSending(true);
+    setInputText('');
 
     const userMsg: AiSummaryMessage = { id: genMessageId(), role: 'user', text: trimmed, timestamp: new Date().toISOString() };
     let replyText: string;
     let newRequests = requests;
 
     const bin = binsWithYard.find((b) => b.bin.id === selectedBinId)?.bin;
-    const parsed = parseSensorRequest(trimmed);
+    const parsed = await resolveSensorRequest(trimmed);
 
     if (!bin) {
       replyText = 'Please add a grain bin to this project first, then select it above.';
@@ -122,7 +151,7 @@ export const AiSummaryView: React.FC<AiSummaryViewProps> = ({ project, onUpdateP
         requests: newRequests,
       },
     }));
-    setInputText('');
+    setIsSending(false);
   };
 
   const totals = useMemo(() => {
@@ -249,20 +278,22 @@ export const AiSummaryView: React.FC<AiSummaryViewProps> = ({ project, onUpdateP
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSend();
               }}
+              disabled={isSending}
               placeholder='e.g. "3 temperature, 1 moisture"'
-              className="flex-1 px-3 py-2 bg-paper border border-line rounded-lg text-xs text-ink outline-none focus:border-gold focus:ring-1 focus:ring-gold"
+              className="flex-1 px-3 py-2 bg-paper border border-line rounded-lg text-xs text-ink outline-none focus:border-gold focus:ring-1 focus:ring-gold disabled:opacity-60"
             />
             <button
               onClick={handleSend}
-              className="px-3.5 py-2 bg-gold hover:bg-gold-hover text-ink rounded-lg flex items-center gap-1.5 text-xs font-bold uppercase cursor-pointer transition-colors shrink-0"
+              disabled={isSending}
+              className="px-3.5 py-2 bg-gold hover:bg-gold-hover text-ink rounded-lg flex items-center gap-1.5 text-xs font-bold uppercase cursor-pointer transition-colors shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <Send size={13} />
-              Send
+              {isSending ? 'Thinking…' : 'Send'}
             </button>
           </div>
           <p className="text-[9px] text-ink-soft flex items-center gap-1">
             <AlertTriangle size={10} />
-            Parses counts locally - no data leaves this app.
+            Understood by Claude when configured; otherwise parsed locally.
           </p>
         </div>
       </div>

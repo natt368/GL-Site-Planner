@@ -4,6 +4,7 @@ import fs from "fs";
 import { exec, execFile } from "child_process";
 import { createServer as createViteServer } from "vite";
 import { generateBinDatabase } from "./scripts/parseExcel.js";
+import Anthropic from "@anthropic-ai/sdk";
 
 // The AI Studio "push to GitHub" workflow below shells out with a token that
 // has write access to the repo. It must never be reachable from a deployed,
@@ -20,6 +21,53 @@ async function startServer() {
   // API Routes
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
+  });
+
+  // AI Summary chat - extract a sensor-count request ("3 temperature, 1
+  // moisture") from free-form text via Claude. Requires ANTHROPIC_API_KEY to
+  // be set in this server's environment; the client falls back to its own
+  // local keyword parser whenever this endpoint is unavailable or errors, so
+  // the feature still works without a key configured.
+  app.post("/api/ai-summary/parse", async (req, res) => {
+    const message = typeof req.body?.message === "string" ? req.body.message : "";
+    if (!message.trim()) {
+      return res.status(400).json({ success: false, error: "message is required" });
+    }
+    if (!process.env.ANTHROPIC_API_KEY) {
+      return res.status(503).json({ success: false, error: "ANTHROPIC_API_KEY is not configured on this server" });
+    }
+
+    try {
+      const anthropic = new Anthropic();
+      const response = await anthropic.messages.create({
+        model: "claude-opus-5-5",
+        max_tokens: 300,
+        output_config: { effort: "low" },
+        system:
+          "You extract grain-bin temperature-cable and moisture-cable counts from a short request. " +
+          'Reply with ONLY a JSON object, no other text: {"temperatureCount": <integer>, "moistureCount": <integer>}. ' +
+          "Use 0 for a sensor type not mentioned. " +
+          'If the message contains no identifiable sensor-count request at all, reply exactly {"temperatureCount": -1, "moistureCount": -1}.',
+        messages: [{ role: "user", content: message }],
+      });
+
+      const textBlock = response.content.find((b): b is Anthropic.TextBlock => b.type === "text");
+      const raw = (textBlock?.text ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+      const parsed = JSON.parse(raw);
+      const temperatureCount = Number(parsed.temperatureCount);
+      const moistureCount = Number(parsed.moistureCount);
+
+      if (!Number.isFinite(temperatureCount) || !Number.isFinite(moistureCount)) {
+        throw new Error("Malformed response from Claude");
+      }
+      if (temperatureCount < 0 || moistureCount < 0) {
+        return res.json({ success: true, recognized: false });
+      }
+      return res.json({ success: true, recognized: true, temperatureCount, moistureCount });
+    } catch (err: any) {
+      console.error("AI Summary parse failed:", err?.message || err);
+      return res.status(502).json({ success: false, error: "Claude request failed" });
+    }
   });
 
   // Download Excel Spreadsheet

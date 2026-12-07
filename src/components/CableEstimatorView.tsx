@@ -148,20 +148,18 @@ export const CableEstimatorView: React.FC<CableEstimatorViewProps> = ({
       }
 
       // 2. Check horizontal structural elements (Y coordinates)
-      // - Peak / Center Cable mount point, only over the roof cap's width.
-      // Without this x bound, a wide/shallow-pitched roof keeps the slope
-      // within snapThreshold of peak height for a long horizontal stretch,
-      // which yanked the point all the way up to the peak from far out on
-      // the slope instead of letting it land on the slope itself (section
-      // 3). The mount height itself is always 1ft below the true peak,
-      // since the roof cap structure sits right at the apex and a cable
-      // can't physically hang from that exact point - this used to be a
-      // second, separate snap target placed only ~9px from this one, so
-      // the two capture zones overlapped and the first (unmodified peak)
-      // always won, making the offset unreachable in practice.
+      // - Peak line (py), only over the roof cap's width. Without this x
+      // bound, a wide/shallow-pitched roof keeps the slope within
+      // snapThreshold of peak height for a long horizontal stretch, which
+      // yanked the point all the way up to the peak from far out on the
+      // slope instead of letting it land on the slope itself (section 3).
+      // No special offset or forced centering here - a drag off to either
+      // side of the ridge is left to the roof-slope projection below,
+      // which already clamps to the slope's own endpoint near the cap, so
+      // it lands exactly on the roof line instead of being yanked to a
+      // hard-coded "correct" mount point.
       if (Math.abs(y - py) < snapThreshold && Math.abs(x - cx) < lw / 2 + snapThreshold) {
-        x = cx;
-        y = py + 1.0 * pixelsPerFoot;
+        y = py;
         featureSnapped = true;
       }
       // - Eave line (ey)

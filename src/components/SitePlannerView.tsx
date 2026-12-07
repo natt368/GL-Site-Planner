@@ -12,7 +12,7 @@ import { Trash2, Copy, Compass, Plus, Settings, RefreshCw, ZoomIn, Info, MapPin,
 interface SitePlannerViewProps {
   project: Project;
   onUpdateProject: (updater: (prev: Project) => Project) => void;
-  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary') => void;
+  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs') => void;
   onSelectBinInEstimator: (binId: number) => void;
   selectedAssetId: number | null;
   onSelectAsset: (assetId: number | null) => void;

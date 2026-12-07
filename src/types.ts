@@ -108,28 +108,6 @@ export interface Yard {
   defaultHasCables?: boolean;
 }
 
-export interface AiSummaryMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  text: string;
-  timestamp: string;
-}
-
-// The latest sensor-count request for one bin. Replaced (not accumulated)
-// each time a new request comes in for that bin, so the materials report
-// always reflects what was last asked for, not a running total.
-export interface BinMaterialRequest {
-  binId: number;
-  temperatureCount: number;
-  moistureCount: number;
-  updatedAt: string;
-}
-
-export interface AiSummary {
-  messages: AiSummaryMessage[];
-  requests: BinMaterialRequest[];
-}
-
 export interface Customer {
   name: string;
   phone: string;
@@ -146,7 +124,6 @@ export interface Project {
   activeYardId: number | null;
   yards: Yard[];
   notes?: string;
-  aiSummary?: AiSummary;
 }
 
 export function generateProjectId(): string {

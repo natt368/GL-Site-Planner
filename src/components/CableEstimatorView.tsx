@@ -12,7 +12,7 @@ import { ArrowLeft, RefreshCw, Trash2, Eye, EyeOff } from 'lucide-react';
 interface CableEstimatorViewProps {
   project: Project;
   onUpdateProject: (updater: (prev: Project) => Project) => void;
-  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary') => void;
+  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs') => void;
   activeBinId: number | null;
 }
 

@@ -10,9 +10,8 @@ import { SitePlannerView } from './components/SitePlannerView';
 import { LandingBackground } from './components/LandingBackground';
 import { CableEstimatorView } from './components/CableEstimatorView';
 import { BinSpecsView } from './components/BinSpecsView';
-import { AiSummaryView } from './components/AiSummaryView';
 import { useDialogs } from './components/ui/DialogProvider';
-import { LayoutDashboard, Map as MapIcon, Download, Loader2, Plus, FolderOpen, Cloud, RefreshCw, AlertTriangle, Play, ChevronRight, FileCode, LogOut, Search, X, Github, GitBranch, Home, FileText, Compass, Copy, Check, Pencil, Save, Bot } from 'lucide-react';
+import { LayoutDashboard, Map as MapIcon, Download, Loader2, Plus, FolderOpen, Cloud, RefreshCw, AlertTriangle, Play, ChevronRight, FileCode, LogOut, Search, X, Github, GitBranch, Home, FileText, Compass, Copy, Check, Pencil, Save } from 'lucide-react';
 import {
   initAuth,
   googleSignIn,
@@ -151,7 +150,7 @@ export default function App() {
     return { ...DEFAULT_PROJECT, id: generateProjectId() };
   });
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'planner' | 'estimator' | 'binSpecs'>('dashboard');
   const [selectedAssetId, setSelectedAssetId] = useState<number | null>(null);
   const [activeBinId, setActiveBinId] = useState<number | null>(null);
   const [includeAssetDirectory, setIncludeAssetDirectory] = useState<boolean>(false);
@@ -317,18 +316,16 @@ export default function App() {
     if (tab === 'planner') return '#planner';
     if (tab === 'estimator') return '#estimator';
     if (tab === 'binSpecs') return '#binSpecs';
-    if (tab === 'aiSummary') return '#aiSummary';
     return '#dashboard';
   };
 
-  const getNavFromLocation = (): { showLanding: boolean; activeTab: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary' } => {
+  const getNavFromLocation = (): { showLanding: boolean; activeTab: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' } => {
     try {
       const hash = window.location.hash ? window.location.hash.replace('#', '').toLowerCase() : '';
       if (hash === 'dashboard') return { showLanding: false, activeTab: 'dashboard' };
       if (hash === 'planner' || hash === 'site-planner') return { showLanding: false, activeTab: 'planner' };
       if (hash === 'estimator' || hash === 'cable-estimator') return { showLanding: false, activeTab: 'estimator' };
       if (hash === 'binspecs' || hash === 'bin-specs') return { showLanding: false, activeTab: 'binSpecs' };
-      if (hash === 'aisummary' || hash === 'ai-summary') return { showLanding: false, activeTab: 'aiSummary' };
       if (hash === 'landing' || hash === 'home') return { showLanding: true, activeTab: 'dashboard' };
 
       if (window.history && window.history.state && typeof window.history.state.showLanding === 'boolean') {
@@ -344,7 +341,7 @@ export default function App() {
     return { showLanding: true, activeTab: 'dashboard' };
   };
 
-  const navigateTo = useCallback((nextShowLanding: boolean, nextTab?: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary') => {
+  const navigateTo = useCallback((nextShowLanding: boolean, nextTab?: 'dashboard' | 'planner' | 'estimator' | 'binSpecs') => {
     setShowLanding(nextShowLanding);
     const targetTab = nextTab || activeTab;
     if (nextTab) {
@@ -394,7 +391,7 @@ export default function App() {
 
     const handlePopState = (e: PopStateEvent) => {
       try {
-        let nav: { showLanding: boolean; activeTab: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary' };
+        let nav: { showLanding: boolean; activeTab: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' };
         if (e && e.state && typeof e.state.showLanding === 'boolean') {
           nav = {
             showLanding: e.state.showLanding,
@@ -1253,17 +1250,6 @@ export default function App() {
             <FileText size={16} className={activeTab === 'binSpecs' ? 'text-gold' : ''} />
             Bin Specs
           </button>
-          <button
-            onClick={() => navigateTo(false, 'aiSummary')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all text-left cursor-pointer ${
-              activeTab === 'aiSummary'
-                ? 'bg-surface text-ink border-l-4 border-gold font-black'
-                : 'text-ink-soft hover:bg-surface/70 hover:text-ink'
-            }`}
-          >
-            <Bot size={16} className={activeTab === 'aiSummary' ? 'text-gold' : ''} />
-            AI Summary
-          </button>
 
           {/* Shortcuts Help Panel */}
           <div className="pt-4 border-t border-line/70 mt-4 px-4 pb-2">
@@ -1457,7 +1443,6 @@ export default function App() {
               {activeTab === 'planner' && 'Site Planner'}
               {activeTab === 'estimator' && 'Cable Lengths'}
               {activeTab === 'binSpecs' && 'Bin Specs'}
-              {activeTab === 'aiSummary' && 'AI Summary'}
             </span>
             <span className="text-ink">•</span>
             <span className="font-black text-ink uppercase tracking-tight text-xs">{project.name}</span>
@@ -1507,10 +1492,6 @@ export default function App() {
             onSwitchTab={(tab) => navigateTo(false, tab)}
             activeBinId={activeBinId}
           />
-        )}
-
-        {activeTab === 'aiSummary' && (
-          <AiSummaryView project={project} onUpdateProject={updateProjectWithHistory} />
         )}
       </main>
 

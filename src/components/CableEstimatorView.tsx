@@ -125,6 +125,12 @@ export const CableEstimatorView: React.FC<CableEstimatorViewProps> = ({
     const crossAugerHeightFt = 10 / 12;
     const safeTerminationFt = crossAugerHeightFt + 1.0; // 1 foot above cross auger (1.833 ft above floor)
     const safeTermY = gy - fp - safeTerminationFt * pixelsPerFoot;
+    // Same tolerance calculateCablesFromMeasurements uses to classify a
+    // drawn line as the Center Cable, reused here so a point released
+    // anywhere in that same zone actually gets the center-cable peak
+    // offset below instead of silently falling through to the unmodified
+    // peak height.
+    const centerThresholdPx = (D / 2) * pixelsPerFoot * 0.33;
 
     if (snapToFeatures && activeBin) {
       const snapThreshold = 15; // Snaps comfortably within 15 pixels of features
@@ -154,8 +160,16 @@ export const CableEstimatorView: React.FC<CableEstimatorViewProps> = ({
       // yanked the point all the way up to the peak from far out on the
       // slope instead of letting it land on the slope itself (section 3).
       if (Math.abs(y - py) < snapThreshold && Math.abs(x - cx) < lw / 2 + snapThreshold) {
-        if (Math.abs(x - cx) < 0.1) {
-          y = py + 1.0 * pixelsPerFoot; // Snap to 1ft below peak height for the Center Cable
+        // A release anywhere within the same center tolerance the cable
+        // recommendation logic uses mounts 1ft below the true peak (for
+        // roof-cap clearance) and snaps x flush to center so the cable
+        // hangs plumb - previously this required x to already be within
+        // 0.1px of center, which only happened if the raw drag itself
+        // landed inside the much tighter 15px center-line snap above, so
+        // the offset silently never applied for an otherwise-centered drag.
+        if (Math.abs(x - cx) < centerThresholdPx) {
+          x = cx;
+          y = py + 1.0 * pixelsPerFoot;
         } else {
           y = py;
         }

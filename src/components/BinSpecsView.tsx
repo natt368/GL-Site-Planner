@@ -24,7 +24,7 @@ import {
 interface BinSpecsViewProps {
   project: Project;
   onUpdateProject: (updater: (prev: Project) => Project) => void;
-  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs') => void;
+  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary') => void;
   activeBinId: number | null;
 }
 

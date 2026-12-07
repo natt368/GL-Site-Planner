@@ -12,7 +12,7 @@ import { ArrowLeft, RefreshCw, Trash2, Eye, EyeOff } from 'lucide-react';
 interface CableEstimatorViewProps {
   project: Project;
   onUpdateProject: (updater: (prev: Project) => Project) => void;
-  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs') => void;
+  onSwitchTab: (tabId: 'dashboard' | 'planner' | 'estimator' | 'binSpecs' | 'aiSummary') => void;
   activeBinId: number | null;
 }
 
@@ -28,6 +28,7 @@ export const CableEstimatorView: React.FC<CableEstimatorViewProps> = ({
   // Tools state
   const [measureToolActive, setMeasureToolActive] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(true);
+  const [tightGrid, setTightGrid] = useState(false);
   const [snapToFeatures, setSnapToFeatures] = useState(true);
   const [hoverCoords, setHoverCoords] = useState<Point | null>(null);
 
@@ -147,13 +148,18 @@ export const CableEstimatorView: React.FC<CableEstimatorViewProps> = ({
       }
 
       // 2. Check horizontal structural elements (Y coordinates)
-      // - Peak line (py)
-      if (Math.abs(y - py) < snapThreshold) {
-        if (Math.abs(x - cx) < 0.1) {
-          y = py + 1.0 * pixelsPerFoot; // Snap to 1ft below peak height for the Center Cable
-        } else {
-          y = py;
-        }
+      // - Peak line (py), only over the roof cap's width. Without this x
+      // bound, a wide/shallow-pitched roof keeps the slope within
+      // snapThreshold of peak height for a long horizontal stretch, which
+      // yanked the point all the way up to the peak from far out on the
+      // slope instead of letting it land on the slope itself (section 3).
+      // No special offset or forced centering here - a drag off to either
+      // side of the ridge is left to the roof-slope projection below,
+      // which already clamps to the slope's own endpoint near the cap, so
+      // it lands exactly on the roof line instead of being yanked to a
+      // hard-coded "correct" mount point.
+      if (Math.abs(y - py) < snapThreshold && Math.abs(x - cx) < lw / 2 + snapThreshold) {
+        y = py;
         featureSnapped = true;
       }
       // - Eave line (ey)
@@ -181,8 +187,10 @@ export const CableEstimatorView: React.FC<CableEstimatorViewProps> = ({
         y = gy;
         featureSnapped = true;
       }
-      // - Hopper Cone Bottom (3ft above ground)
-      else if (isHopper && Math.abs(y - coney) < snapThreshold) {
+      // - Hopper Cone Bottom (3ft above ground) - same x-bound reasoning as
+      // the peak line, since the cone discharge width (cw) is narrower than
+      // the full bin width and a shallow cone angle has the same problem.
+      else if (isHopper && Math.abs(y - coney) < snapThreshold && Math.abs(x - cx) < cw / 2 + snapThreshold) {
         y = coney;
         featureSnapped = true;
       }
@@ -234,10 +242,11 @@ export const CableEstimatorView: React.FC<CableEstimatorViewProps> = ({
       }
     }
 
-    // Default Grid snapping (falls back to 5px intervals)
+    // Default Grid snapping (falls back to 5px intervals, or 1px with Tighter Grid)
     if (snapToGrid) {
-      x = Math.round(x / 5) * 5;
-      y = Math.round(y / 5) * 5;
+      const gridPx = tightGrid ? 1 : 5;
+      x = Math.round(x / gridPx) * gridPx;
+      y = Math.round(y / gridPx) * gridPx;
     }
 
     return { x, y };
@@ -976,6 +985,17 @@ const mountHeightFt = (gy - topPoint.y) / pixelsPerFoot;
                 className="w-4 h-4 accent-gold cursor-pointer"
               />
               <span className="text-[9px] text-ink-soft font-bold uppercase whitespace-nowrap">Snap to Grid</span>
+            </div>
+            <div className={`flex items-center gap-2 bg-surface px-3 py-1.5 rounded-lg border border-line h-9 ${!snapToGrid ? 'opacity-50' : ''}`}>
+              <input
+                type="checkbox"
+                id="tightGridToggle"
+                checked={tightGrid}
+                disabled={!snapToGrid}
+                onChange={(e) => setTightGrid(e.target.checked)}
+                className="w-4 h-4 accent-gold cursor-pointer disabled:cursor-not-allowed"
+              />
+              <span className="text-[9px] text-ink-soft font-bold uppercase whitespace-nowrap">Tighter Grid</span>
             </div>
             <div className="flex items-center gap-2 bg-surface px-3 py-1.5 rounded-lg border border-line h-9">
               <input

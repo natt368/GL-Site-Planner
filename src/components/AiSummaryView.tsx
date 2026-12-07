@@ -11,7 +11,8 @@ import {
   aggregateMaterials,
   MaterialsBreakdown,
 } from '../utils/materialsCalculator';
-import { Bot, Send, AlertTriangle, Boxes } from 'lucide-react';
+import { Bot, Send, AlertTriangle, Boxes, KeyRound, ChevronDown, ChevronUp, Check } from 'lucide-react';
+import { getStoredGeminiKey, setStoredGeminiKey, parseSensorRequestWithGemini, GeminiRequestError } from '../utils/geminiClient';
 
 interface AiSummaryViewProps {
   project: Project;
@@ -81,11 +82,47 @@ export const AiSummaryView: React.FC<AiSummaryViewProps> = ({ project, onUpdateP
   const requests: BinMaterialRequest[] = project.aiSummary?.requests ?? [];
   const [isSending, setIsSending] = useState(false);
 
-  // Tries the server's Claude-backed parser first (any phrasing), and falls
-  // back to the local keyword parser whenever that endpoint is unavailable,
-  // unconfigured (no ANTHROPIC_API_KEY), or errors - so the feature keeps
-  // working the same either way, just with less flexible phrasing locally.
-  const resolveSensorRequest = async (text: string) => {
+  // This app is deployed as a static site (no backend), so the only way to
+  // get flexible, any-phrasing parsing is a key the user pastes in and that
+  // this browser calls Gemini with directly. Settings panel below manages it.
+  const [geminiKey, setGeminiKey] = useState('');
+  const [geminiKeyDraft, setGeminiKeyDraft] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const [keySavedFlash, setKeySavedFlash] = useState(false);
+
+  useEffect(() => {
+    const stored = getStoredGeminiKey();
+    setGeminiKey(stored);
+    setGeminiKeyDraft(stored);
+  }, []);
+
+  const handleSaveKey = () => {
+    setStoredGeminiKey(geminiKeyDraft.trim());
+    setGeminiKey(geminiKeyDraft.trim());
+    setKeySavedFlash(true);
+    setTimeout(() => setKeySavedFlash(false), 1500);
+  };
+
+  const handleClearKey = () => {
+    setStoredGeminiKey('');
+    setGeminiKey('');
+    setGeminiKeyDraft('');
+  };
+
+  // Tries, in order: (1) Gemini directly from this browser, using a key the
+  // user pasted into Settings below - this is what actually runs on a static
+  // GitHub Pages deployment; (2) a server-side Claude endpoint, for anyone
+  // running this app with a real Node backend instead; (3) a local
+  // keyword parser, so the chat still works with nothing configured at all.
+  const resolveSensorRequest = async (text: string): Promise<{ temperatureCount: number; moistureCount: number } | null | 'gemini_error'> => {
+    if (geminiKey) {
+      try {
+        return await parseSensorRequestWithGemini(geminiKey, text);
+      } catch (err) {
+        if (err instanceof GeminiRequestError) return 'gemini_error';
+      }
+    }
+
     try {
       const res = await fetch('/api/ai-summary/parse', {
         method: 'POST',
@@ -102,7 +139,7 @@ export const AiSummaryView: React.FC<AiSummaryViewProps> = ({ project, onUpdateP
         }
       }
     } catch {
-      // network/server unavailable - fall through to local parser
+      // no backend on this deployment (e.g. GitHub Pages) - fall through
     }
     return parseSensorRequest(text);
   };
@@ -122,6 +159,8 @@ export const AiSummaryView: React.FC<AiSummaryViewProps> = ({ project, onUpdateP
 
     if (!bin) {
       replyText = 'Please add a grain bin to this project first, then select it above.';
+    } else if (parsed === 'gemini_error') {
+      replyText = "Your Gemini key didn't work for that request (check it's valid and has quota). Try again, or clear it in Settings to use the simpler local parser instead.";
     } else if (!parsed) {
       replyText = `I couldn't find a temperature or moisture count in that message. Try something like "3 temperature, 1 moisture".`;
     } else {
@@ -231,9 +270,70 @@ export const AiSummaryView: React.FC<AiSummaryViewProps> = ({ project, onUpdateP
 
       {/* Right column: chat */}
       <div className="flex-1 flex flex-col bg-surface rounded-2xl border border-line overflow-hidden min-h-0">
-        <div className="px-5 py-3.5 border-b border-line flex items-center gap-2 shrink-0">
-          <Bot size={15} className="text-gold" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-ink">AI Materials Chat</h3>
+        <div className="shrink-0 border-b border-line">
+          <button
+            onClick={() => setShowSettings((v) => !v)}
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <Bot size={15} className="text-gold" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-ink">AI Materials Chat</h3>
+              <span
+                className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                  geminiKey ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-paper text-ink-soft border border-line'
+                }`}
+              >
+                {geminiKey ? 'Gemini key active' : 'No key set'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-ink-soft">
+              <KeyRound size={13} />
+              <span className="text-[10px] font-bold uppercase">API Key</span>
+              {showSettings ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </div>
+          </button>
+          {showSettings && (
+            <div className="px-5 pb-4 space-y-2">
+              <p className="text-[10px] text-ink-soft">
+                This app has no server, so smarter parsing of any phrasing runs Gemini directly from your
+                browser using your own key - it's saved only in this browser (localStorage), never sent
+                anywhere else.{' '}
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-gold underline"
+                >
+                  Get a free key
+                </a>
+                .
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={geminiKeyDraft}
+                  onChange={(e) => setGeminiKeyDraft(e.target.value)}
+                  placeholder="Paste your Gemini API key"
+                  className="flex-1 px-2.5 py-1.5 bg-paper border border-line rounded-lg text-xs text-ink outline-none focus:border-gold focus:ring-1 focus:ring-gold"
+                />
+                <button
+                  onClick={handleSaveKey}
+                  className="px-3 py-1.5 bg-gold hover:bg-gold-hover text-ink rounded-lg text-[10px] font-bold uppercase cursor-pointer transition-colors shrink-0 flex items-center gap-1"
+                >
+                  {keySavedFlash ? <Check size={12} /> : null}
+                  {keySavedFlash ? 'Saved' : 'Save'}
+                </button>
+                {geminiKey && (
+                  <button
+                    onClick={handleClearKey}
+                    className="px-3 py-1.5 bg-paper border border-line hover:border-ink-soft/40 text-ink-soft rounded-lg text-[10px] font-bold uppercase cursor-pointer transition-colors shrink-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-3">
@@ -293,7 +393,7 @@ export const AiSummaryView: React.FC<AiSummaryViewProps> = ({ project, onUpdateP
           </div>
           <p className="text-[9px] text-ink-soft flex items-center gap-1">
             <AlertTriangle size={10} />
-            Understood by Claude when configured; otherwise parsed locally.
+            {geminiKey ? 'Understood by Gemini using your key above.' : 'Parsed locally - add a Gemini key above for any phrasing.'}
           </p>
         </div>
       </div>
